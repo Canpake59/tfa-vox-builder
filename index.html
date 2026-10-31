@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TFA-VOX Pack Builder</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+:root{--bg:#1b1f24;--side:#14171b;--panel:#242a31;--line:#38404a;--text:#e7eaee;--dim:#98a2af;--accent:#f08a24;--ink:#1a0d00;--bad:#ff7b72;--good:#7ee787;color-scheme:dark}
+@media (prefers-color-scheme:light){:root{--bg:#eceff2;--side:#dfe4e9;--panel:#fff;--line:#c9d0d8;--text:#1b2128;--dim:#586371;--accent:#b85a00;--ink:#fff;--bad:#c0291f;--good:#1a7f37;color-scheme:light}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+header{display:grid;grid-template-columns:1.6fr 1fr;gap:14px;padding:14px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+@media (max-width:760px){header{grid-template-columns:1fr}}
+header label{display:block;font-weight:600;font-size:13px;margin-bottom:3px}
+input[type=text]{width:100%;padding:7px 9px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:5px;font:13px Consolas,monospace}
+input:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.err{color:var(--bad);font-size:12px;min-height:1em}
+.open{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.open .hint{width:100%}
+.hint{color:var(--dim);font-size:12px;margin-top:3px}
+.cd{color:var(--dim);font-size:12px;margin:0 0 8px}
+.layout{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:calc(100vh - 82px)}
+@media (max-width:760px){.layout{grid-template-columns:1fr}}
+nav{background:var(--side);padding:12px;border-right:1px solid var(--line)}
+nav button.tab{display:flex;justify-content:space-between;width:100%;text-align:left;border:0;border-left:3px solid transparent;border-radius:0 5px 5px 0;padding:8px 10px;margin-bottom:2px;background:transparent;color:var(--dim);font:inherit;cursor:pointer}
+nav button.tab:hover{color:var(--text);background:var(--panel)}
+nav button.tab.on{color:var(--text);background:var(--panel);border-left-color:var(--accent);font-weight:600}
+.n{font-size:12px;min-width:22px;text-align:center;border-radius:10px;padding:0 6px;background:var(--line);color:var(--dim)}
+.n.has{background:var(--accent);color:var(--ink);font-weight:700}
+.dl{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+button{font:inherit;cursor:pointer;border-radius:5px;border:1px solid var(--line);background:transparent;color:var(--text);padding:4px 10px}
+button:hover{border-color:var(--accent)}
+button.primary{width:100%;background:var(--accent);color:var(--ink);border-color:var(--accent);font-weight:700;padding:9px}
+button.primary:disabled{opacity:.4;cursor:not-allowed}
+#status{font-size:12px;margin-top:8px;word-break:break-word}
+.tree{font:11.5px/1.4 Consolas,monospace;white-space:pre;overflow-x:auto;color:var(--dim);margin-top:10px;max-height:240px;overflow-y:auto}
+main{padding:18px 22px 50px}
+main h2{margin:0;font-size:20px}
+.desc{color:var(--dim);margin:2px 0 14px;max-width:75ch}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:12px;transition:border-color .15s}
+.card.has{border-color:var(--accent)}
+.card.drag{border-style:dashed;border-color:var(--accent)}
+.ch{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.ch b{font:600 13px Consolas,monospace;flex:1;word-break:break-all}
+ul.files{list-style:none;margin:0 0 8px;padding:0}
+ul.files li{display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:4px;background:var(--bg);margin-bottom:4px;font-size:12px}
+ul.files .tag{font-family:Consolas,monospace;color:var(--accent)}
+ul.files .orig{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dim)}
+ul.files button{padding:0 6px;font-size:12px}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.row small{color:var(--dim)}
+.row input[type=text]{width:100px}
+.warn{color:var(--accent);font-size:12px;margin:4px 0 0}
+.add{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.add input{width:180px}
+.fields{display:grid;grid-template-columns:1fr 1fr 70px;gap:6px;margin-bottom:8px}
+.fields label{font-size:11px;color:var(--dim)}
+pre{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px;font:12.5px/1.45 Consolas,monospace;overflow:auto;tab-size:4}
+</style>
+</head>
+<body>
+<header>
+<div><label for="model">Player model path</label>
+<input type="text" id="model" placeholder="models/player/player.mdl" spellcheck="false" autocomplete="off">
+<div class="hint">In game: Q &rarr; Utilities &rarr; TFA-VOX &rarr; Debug/Development. Backslashes are converted to forward slashes.</div>
+<div class="err" id="modelErr"></div></div>
+<div><label for="addon">Addon folder name</label>
+<input type="text" id="addon" value="my_tfa_vox_pack" spellcheck="false" autocomplete="off"></div>
+</header>
+<div class="layout">
+<nav>
+<div class="open"><button id="openZip">Open .zip</button><button id="openDir">Open folder</button><div class="hint" id="openStatus">Edit an existing pack made with this tool.</div></div>
+<div id="tabs"></div>
+<div class="dl">
+<button class="primary" id="dl">Download addon .zip</button>
+<div id="status"></div>
+<div class="tree" id="tree"></div>
+</div>
+</nav>
+<main id="content"></main>
+</div>
+<input type="file" id="zipPicker" accept=".zip" hidden>
+<input type="file" id="dirPicker" webkitdirectory hidden>
+<input type="file" id="picker" accept=".wav,.mp3,.ogg" multiple hidden>
+
+<script>
+const $ = s => document.querySelector(s);
+const safe = s => s.replace(/[^A-Za-z0-9_]/g, "_");
+const ALLOWED = ["wav","mp3","ogg"];
+
+const GROUPS = [
+  {g:"main", t:"Player events", d:"Core events for the player."},
+  {g:"murder", t:"Kills", d:"Plays after killing this type of NPC. A custom classname (e.g. npc_pigeon) overrides its category.", add:"classname"},
+  {g:"spot", t:"Spotting", d:"Plays when spotting this type of NPC. A custom classname overrides its category.", add:"classname"},
+  {g:"taunt", t:"Taunts", d:"Plays during the matching gesture or taunt animation."},
+  {g:"damage", t:"Damage", d:"Plays when hit in this body part."},
+  {g:"callouts", t:"Callouts", d:"Lines in the radial callout wheel. Add as many as you like.", add:"callout"},
+  {g:"external", t:"External", d:"Integration with other mods. 'bash' is used by TFA Base."},
+  {g:"preview", t:"Lua preview", d:"The pack file that will be generated."}
+];
+const MURD = {combine:"murdcomb",cp:"murdcp",zombie:"murdzomb",headcrab:"murdhc",antlion:"murdant",barnacle:"murdbarn",manhack:"murdmh",scanner:"murdsca",sniper:"murdsni",turret:"murdtur",ally:"murdally",generic:"murdgener"};
+const SPOT = {combine:"spotcomb",cp:"spotcp",zombie:"spotzom",headcrab:"spothc",antlion:"spotant",barnacle:"spotbarn",manhack:"spotmh",scanner:"spotsca",sniper:"spotsni",turret:"spottur",ally:"spotally",generic:"spotgener"};
+const mk = (g, ks, f, raw) => ks.map(k => ({g, k, ev: f ? f(k) : k, raw, files: [], delay: ""}));
+const E = [
+  ...mk("main", "heal healmax crithit crithealth death spawn pickup reload noammo fall jump step".split(" ")),
+  ...mk("murder", Object.keys(MURD), k => MURD[k]),
+  ...mk("spot", Object.keys(SPOT), k => SPOT[k]),
+  ...mk("taunt", "ACT_GMOD_GESTURE_AGREE ACT_GMOD_GESTURE_BECON ACT_GMOD_GESTURE_BOW ACT_GMOD_GESTURE_DISAGREE ACT_GMOD_TAUNT_SALUTE ACT_GMOD_GESTURE_WAVE ACT_GMOD_TAUNT_PERSISTENCE ACT_GMOD_TAUNT_MUSCLE ACT_GMOD_TAUNT_LAUGH ACT_GMOD_GESTURE_POINT ACT_GMOD_TAUNT_CHEER ACT_SIGNAL_FORWARD ACT_SIGNAL_GROUP ACT_SIGNAL_HALT".split(" "), null, true),
+  ...mk("damage", "GENERIC HEAD CHEST STOMACH LEFTARM RIGHTARM LEFTLEG RIGHTLEG GEAR".split(" ").map(s => "HITGROUP_" + s), null, true),
+  {g:"callouts", k:"agree", name:"Agree", order:"", custom:true, files:[], delay:""},
+  ...mk("external", ["bash"], () => "Bash")
+];
+const evName = e => !e.custom ? e.ev : e.g === "callouts" ? "Wheel_" + e.k : (e.g === "murder" ? "murd" : "spot") + e.k;
+const base = e => safe(evName(e)).toLowerCase();
+const sp = (prefix, e, i) => `tfa_vox/${prefix}/${base(e)}${i+1}.${e.files[i].ext}`;
+
+let tab = "main", pickTarget = null, paints = [];
+const model = () => $("#model").value.trim().replace(/\\/g, "/").replace(/^\/+/, "");
+const prefixOf = m => { const p = m.split("/"); return (p[p.length-1] || m).replace(/\.mdl$/i, ""); };
+function modelErr(m){
+  if(!m) return "";
+  if(!/^models\/.+\.mdl$/i.test(m)) return 'Path should look like "models/player/name.mdl".';
+  if(m === "models/player/player.mdl") return "That is the template placeholder. Use your model's path.";
+  return "";
+}
+const delayLua = d => { const p = d.split(/[\s,]+/).filter(Boolean).map(Number); return !p.length || p.some(isNaN) ? "nil" : p.length > 1 ? `{${p[0]}, ${p[1]}}` : `${p[0]}`; };
+
+function buildLua(){
+  const m = model(), prefix = safe(prefixOf(m) || "model");
+  const blocks = ["main","murder","spot","taunt","damage","callouts","external"].map(g => {
+    const items = E.filter(e => e.g === g && e.files.length);
+    if(!items.length) return null;
+    const body = items.map(e => {
+      const key = e.raw ? `[${e.k}]` : `['${e.k}']`;
+      const snd = e.files.map((_, i) => `"${sp(prefix, e, i)}"`).join(", ");
+      const call = `TFAVOX_GenerateSound( mdlprefix, "${evName(e)}", { ${snd} } )`;
+      const L = [`\t\t${key} = {`];
+      if(g === "callouts") L.push(`\t\t\t['name'] = "${(e.name || e.k).replace(/"/g, '\\"')}",`);
+      if(g !== "external") L.push(`\t\t\t['delay'] = ${delayLua(e.delay)},`);
+      L.push(`\t\t\t['sound'] = ${call}` + (g === "callouts" ? "," : ""));
+      if(g === "callouts") L.push(`\t\t\t['order'] = ${/^\d+$/.test(e.order || "") ? e.order : "nil"},`);
+      L.push("\t\t}");
+      return L.join("\n");
+    }).join(",\n");
+    return `\t['${g}'] = {\n${body}\n\t}`;
+  }).filter(Boolean).join(",\n");
+  return `-- Generated by TFA-VOX Pack Builder
+-- Place in lua/tfa_vox/packs in your addon folder
+
+local model = "${m || "models/player/player.mdl"}"
+
+-- Automated prefix extraction from player name (for sound generation)
+local tmptbl = string.Split(model, "/")
+local mdlprefix = string.Replace(tmptbl[#tmptbl] or model, ".mdl", "")
+
+if model == "models/player/player.mdl" then return end
+
+local VOXPackTable = {
+${blocks}
+}
+
+TFAVOX_RegisterPack(model, VOXPackTable)
+`;
+}
+
+function meta(){
+  const m = model(), err = modelErr(m), prefix = safe(prefixOf(m) || "model");
+  $("#modelErr").textContent = err;
+  GROUPS.forEach(G => {
+    const n = E.filter(e => e.g === G.g).reduce((a, e) => a + e.files.length, 0);
+    const el = $(`#tabs [data-g="${G.g}"] .n`);
+    if(el){ el.textContent = n; el.classList.toggle("has", n > 0); }
+  });
+  document.querySelectorAll(".card[data-i]").forEach(c => c.classList.toggle("has", E[c.dataset.i].files.length > 0));
+  const total = E.reduce((a, e) => a + e.files.length, 0);
+  $("#dl").disabled = !!err || !m || !total;
+  const addon = safe($("#addon").value.trim() || "my_tfa_vox_pack");
+  let t = `${addon}/\n  lua/tfa_vox/packs/${prefix}.lua\n  sound/tfa_vox/${prefix}/`;
+  E.forEach(e => e.files.forEach((f, i) => t += `\n    ${sp(prefix, e, i).split("/").pop()}`));
+  $("#tree").textContent = t;
+  if(tab === "preview") $("#luaPre").textContent = buildLua();
+}
+
+const VALID_RATES = [44100, 22050, 11025];
+function wavRate(d){
+  if(d.byteLength < 12 || d.getUint32(0) !== 0x52494646 || d.getUint32(8) !== 0x57415645) return null;
+  for(let o = 12; o + 8 <= d.byteLength;){
+    const sz = d.getUint32(o + 4, true);
+    if(d.getUint32(o) === 0x666d7420) return d.getUint32(o + 12, true);
+    o += 8 + sz + (sz & 1);
+  }
+  return null;
+}
+function oggRate(u){
+  for(let i = 0; i < Math.min(u.length - 16, 4096); i++)
+    if(u[i] === 1 && u[i+1] === 0x76 && u[i+2] === 0x6f && u[i+3] === 0x72 && u[i+4] === 0x62 && u[i+5] === 0x69 && u[i+6] === 0x73)
+      return u[i+12] | u[i+13] << 8 | u[i+14] << 16 | u[i+15] << 24;
+  return null;
+}
+function mp3Rate(u){
+  let o = 0;
+  if(u[0] === 0x49 && u[1] === 0x44 && u[2] === 0x33) o = 10 + ((u[6] & 127) << 21 | (u[7] & 127) << 14 | (u[8] & 127) << 7 | (u[9] & 127));
+  for(let i = o; i < Math.min(u.length - 4, o + 65536); i++){
+    if(u[i] === 0xFF && (u[i+1] & 0xE0) === 0xE0){
+      const ver = (u[i+1] >> 3) & 3, idx = (u[i+2] >> 2) & 3;
+      if(ver === 1 || idx === 3 || ((u[i+1] >> 1) & 3) === 0) continue;
+      const b = [44100, 48000, 32000][idx];
+      return ver === 3 ? b : ver === 2 ? b / 2 : b / 4;
+    }
+  }
+  return null;
+}
+function encodeWav(ab){
+  const ch = Math.min(ab.numberOfChannels, 2), n = ab.length, out = new DataView(new ArrayBuffer(44 + n * ch * 2));
+  const w = (o, t) => [...t].forEach((c, i) => out.setUint8(o + i, c.charCodeAt(0)));
+  w(0, "RIFF"); out.setUint32(4, 36 + n * ch * 2, true); w(8, "WAVEfmt "); out.setUint32(16, 16, true);
+  out.setUint16(20, 1, true); out.setUint16(22, ch, true); out.setUint32(24, ab.sampleRate, true);
+  out.setUint32(28, ab.sampleRate * ch * 2, true); out.setUint16(32, ch * 2, true); out.setUint16(34, 16, true);
+  w(36, "data"); out.setUint32(40, n * ch * 2, true);
+  const d = [...Array(ch)].map((_, c) => ab.getChannelData(c));
+  let o = 44;
+  for(let i = 0; i < n; i++) for(let c = 0; c < ch; c++){ const v = Math.max(-1, Math.min(1, d[c][i])); out.setInt16(o, v < 0 ? v * 32768 : v * 32767, true); o += 2; }
+  return out.buffer;
+}
+// Source only accepts 44100, 22050 or 11025 Hz. Valid files pass through untouched;
+// anything else is resampled to 44100 Hz (the highest valid rate) and saved as 16-bit WAV.
+async function prepare(file){
+  const ext = (file.name.split(".").pop() || "").toLowerCase();
+  const buf = await file.arrayBuffer(), u = new Uint8Array(buf);
+  const rate = ext === "wav" ? wavRate(new DataView(buf)) : ext === "ogg" ? oggRate(u) : mp3Rate(u);
+  if(VALID_RATES.includes(rate)) return {file, ext};
+  try {
+    const ab = await new OfflineAudioContext(2, 1, 44100).decodeAudioData(buf.slice(0));
+    return {file: new File([encodeWav(ab)], file.name.replace(/\.[^.]+$/, "") + ".wav", {type: "audio/wav"}), ext: "wav", note: `${rate || "unknown"} Hz \u2192 44100 Hz`};
+  } catch(err){
+    return {file, ext, note: `could not convert (${rate || "unknown"} Hz)`, bad: true};
+  }
+}
+
+async function addFiles(e, list){
+  list = [...list];
+  const st = $("#status"), skip = [], conv = [], fail = [];
+  st.style.color = "var(--dim)"; st.textContent = "Checking sample rates...";
+  for(const file of list){
+    const ext = (file.name.split(".").pop() || "").toLowerCase();
+    if(!ALLOWED.includes(ext)){ skip.push(file.name); continue; }
+    const r = await prepare(file);
+    e.files.push(r);
+    if(r.bad) fail.push(file.name); else if(r.note) conv.push(file.name);
+  }
+  const msg = [];
+  if(conv.length) msg.push(`Converted to 44100 Hz WAV: ${conv.join(", ")}.`);
+  if(fail.length) msg.push(`Could not convert (invalid sample rate, will not play in game): ${fail.join(", ")}.`);
+  if(skip.length) msg.push(`Skipped (WAV, MP3, OGG only): ${skip.join(", ")}.`);
+  st.style.color = fail.length || skip.length ? "var(--bad)" : conv.length ? "var(--good)" : "var(--dim)";
+  st.textContent = msg.join(" ");
+  paints.forEach(p => p()); meta();
+}
+
+const MAIND = {heal:"the player is healed", healmax:"healing brings the player to full health", crithit:"the player takes a critical hit", crithealth:"the player's health drops to a critical level", death:"the player dies", spawn:"the player spawns", pickup:"the player picks up an item or weapon", reload:"the player reloads", noammo:"the player tries to fire with no ammo", fall:"the player falls or lands from a height", jump:"the player jumps", step:"the player takes a footstep"};
+const NPCN = {combine:"a Combine soldier", cp:"a Civil Protection officer", zombie:"a zombie", headcrab:"a headcrab", antlion:"an antlion", barnacle:"a barnacle", manhack:"a manhack", scanner:"a scanner", sniper:"a Combine sniper", turret:"a turret", ally:"a friendly NPC", generic:"any other NPC without its own entry"};
+const PARTN = {GENERIC:"body (generic hit)", HEAD:"head", CHEST:"chest", STOMACH:"stomach", LEFTARM:"left arm", RIGHTARM:"right arm", LEFTLEG:"left leg", RIGHTLEG:"right leg", GEAR:"gear"};
+function desc(e){
+  if(e.g === "main") return `Plays when ${MAIND[e.k]}.`;
+  if(e.g === "murder" || e.g === "spot"){
+    const verb = e.g === "murder" ? "after killing" : "when spotting";
+    return e.custom ? `Plays ${verb} an NPC with classname "${e.k}". Overrides its category entry.`
+                    : `Plays ${verb} ${NPCN[e.k]}.`;
+  }
+  if(e.g === "taunt") return `Plays during the "${e.k.replace(/^ACT_(GMOD_)?/, "").replace(/_/g, " ").toLowerCase()}" gesture.`;
+  if(e.g === "damage") return `Plays when the player is hit in the ${PARTN[e.k.replace("HITGROUP_", "")]}.`;
+  if(e.g === "callouts") return "Appears in the radial callout wheel under its display name. Entries with an order number are sorted above the rest.";
+  return "Used by TFA Base (bash attack).";
+}
+function card(e, idx){
+  const c = document.createElement("div");
+  c.className = "card"; c.dataset.i = idx;
+  const isCo = e.g === "callouts";
+  c.innerHTML = `<div class="ch"><b>${isCo ? "" : e.k}</b><span class="n"></span>${e.custom ? '<button data-rm title="Remove entry">Remove</button>' : ""}</div>
+<p class="cd"></p>
+${isCo ? `<div class="fields"><div><label>Display name</label><input type="text" data-f="name"></div><div><label>ID</label><input type="text" data-f="k"></div><div><label>Order</label><input type="text" data-f="order" placeholder="-"></div></div>` : ""}
+<ul class="files"></ul>
+<div class="row"><button data-add>Add sounds</button>${e.g !== "external" ? '<small>Delay</small><input type="text" data-f="delay" placeholder="auto or 3 or 2,5">' : ""}</div>
+<div class="warn"></div>`;
+  c.querySelector(".cd").textContent = desc(e);
+  const ul = c.querySelector("ul");
+  c.querySelectorAll("input[data-f]").forEach(inp => {
+    inp.value = e[inp.dataset.f] || "";
+    inp.oninput = () => { e[inp.dataset.f] = inp.dataset.f === "k" ? safe(inp.value.toLowerCase()) : inp.value; paint(); meta(); };
+  });
+  const paint = () => {
+    c.querySelector(".n").textContent = e.files.length; c.querySelector(".n").classList.toggle("has", e.files.length > 0);
+    ul.innerHTML = "";
+    const prefix = safe(prefixOf(model()) || "model");
+    e.files.forEach((f, i) => {
+      const li = document.createElement("li");
+      li.innerHTML = `<span class="tag"></span><span class="orig"></span><button data-p>Play</button><button data-d>x</button>`;
+      li.querySelector(".tag").textContent = sp(prefix, e, i).split("/").pop();
+      li.querySelector(".orig").textContent = f.file.name + (f.note ? " \u2014 " + f.note : "");
+      if(f.bad) li.querySelector(".orig").style.color = "var(--bad)";
+      li.querySelector("[data-p]").onclick = () => new Audio(URL.createObjectURL(f.file)).play();
+      li.querySelector("[data-d]").onclick = () => { e.files.splice(i, 1); paints.forEach(p => p()); meta(); };
+      ul.appendChild(li);
+    });
+    c.querySelector(".warn").textContent = e.files.some(f => f.ext !== "wav") ? "MP3/OGG: delay is not auto-calculated. Enter one manually." : "";
+  };
+  paints.push(paint); paint();
+  c.querySelector("[data-add]").onclick = () => { pickTarget = e; $("#picker").click(); };
+  const rm = c.querySelector("[data-rm]");
+  if(rm) rm.onclick = () => { E.splice(E.indexOf(e), 1); show(); };
+  c.ondragover = ev => { ev.preventDefault(); c.classList.add("drag"); };
+  c.ondragleave = () => c.classList.remove("drag");
+  c.ondrop = ev => { ev.preventDefault(); c.classList.remove("drag"); addFiles(e, ev.dataTransfer.files); };
+  return c;
+}
+
+function show(){
+  const G = GROUPS.find(x => x.g === tab), box = $("#content");
+  paints = []; box.innerHTML = `<h2>${G.t}</h2><p class="desc">${G.d}</p>`;
+  document.querySelectorAll("#tabs .tab").forEach(b => b.classList.toggle("on", b.dataset.g === tab));
+  if(tab === "preview"){ box.insertAdjacentHTML("beforeend", '<pre id="luaPre"></pre>'); meta(); return; }
+  if(G.add){
+    const f = document.createElement("div"); f.className = "add";
+    f.innerHTML = G.add === "callout"
+      ? `<input type="text" id="newName" placeholder="Display name (e.g. Thanks)"><button id="newBtn">Add callout</button>`
+      : `<input type="text" id="newName" placeholder="Classname (e.g. npc_pigeon)"><button id="newBtn">Add entry</button>`;
+    box.appendChild(f);
+    const go = () => {
+      const raw = $("#newName").value.trim(); if(!raw) return;
+      const k = safe(G.add === "callout" ? raw.toLowerCase() : raw);
+      if(E.some(e => e.g === tab && e.k === k)) { $("#newName").select(); return; }
+      const ent = {g: tab, k, custom: true, files: [], delay: ""};
+      if(G.add === "callout"){ ent.name = raw; ent.order = ""; }
+      E.push(ent); show();
+    };
+    $("#newBtn").onclick = go; $("#newName").onkeydown = ev => { if(ev.key === "Enter") go(); };
+  }
+  const cards = document.createElement("div"); cards.className = "cards";
+  E.forEach((e, i) => { if(e.g === tab) cards.appendChild(card(e, i)); });
+  box.appendChild(cards); meta();
+}
+
+GROUPS.forEach(G => {
+  const b = document.createElement("button");
+  b.className = "tab"; b.dataset.g = G.g;
+  b.innerHTML = `<span>${G.t}</span>${G.g === "preview" ? "" : '<span class="n">0</span>'}`;
+  b.onclick = () => { tab = G.g; show(); };
+  $("#tabs").appendChild(b);
+});
+$("#picker").onchange = ev => { addFiles(pickTarget, ev.target.files); ev.target.value = ""; };
+$("#model").oninput = $("#addon").oninput = () => { paints.forEach(p => p()); meta(); };
+
+$("#dl").onclick = async () => {
+  const st = $("#status");
+  if(typeof JSZip === "undefined"){ st.style.color = "var(--bad)"; st.textContent = "Zip library failed to load. Check your connection and reload."; return; }
+  const prefix = safe(prefixOf(model())), addon = safe($("#addon").value.trim() || "my_tfa_vox_pack");
+  const root = new JSZip().folder(addon);
+  root.file(`lua/tfa_vox/packs/${prefix}.lua`, buildLua());
+  for(const e of E) for(let i = 0; i < e.files.length; i++) root.file(`sound/${sp(prefix, e, i)}`, await e.files[i].file.arrayBuffer());
+  const blob = await root.generateAsync({type: "blob"});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = addon + ".zip";
+  document.body.appendChild(a); a.click(); a.remove();
+  st.style.color = "var(--good)"; st.textContent = `Downloaded ${addon}.zip. Unzip into garrysmod/addons/.`;
+};
+
+async function loadPack(items, fallbackName){
+  const os = $("#openStatus"), fail = t => { os.style.color = "var(--bad)"; os.textContent = t; };
+  const luaItem = items.find(x => /(^|\/)lua\/tfa_vox\/packs\/[^\/]+\.lua$/i.test(x.path));
+  if(!luaItem) return fail("No lua/tfa_vox/packs/*.lua file found in that zip/folder.");
+  const text = await (await luaItem.get()).text();
+  const at = luaItem.path.search(/lua\/tfa_vox\/packs\//i), root = luaItem.path.slice(0, at);
+  const mm = text.match(/local\s+model\s*=\s*"([^"]*)"/);
+  if(!mm) return fail('Could not find the `local model = "..."` line.');
+  const parsed = []; let g = null, cur = null;
+  for(const line of text.split(/\r?\n/)){
+    if(line.trim().startsWith("--")) continue;
+    let m;
+    if(m = line.match(/^\t\['(\w+)'\]\s*=\s*\{/)){ g = m[1]; cur = null; continue; }
+    if(m = line.match(/^\t\t(?:\['([^']+)'\]|\[(\w+)\])\s*=\s*\{/)){ cur = {g, k: m[1] || m[2], paths: []}; parsed.push(cur); continue; }
+    if(!cur) continue;
+    if(m = line.match(/\['delay'\]\s*=\s*(nil|\{[^}]*\}|[\d.]+)/)) cur.delay = m[1] === "nil" ? "" : m[1].replace(/[{}\s]/g, "");
+    if(m = line.match(/\['name'\]\s*=\s*"((?:[^"\\]|\\.)*)"/)) cur.name = m[1].replace(/\\"/g, '"');
+    if(m = line.match(/\['order'\]\s*=\s*(\d+)/)) cur.order = m[1];
+    if(m = line.match(/TFAVOX_GenerateSound\(\s*mdlprefix\s*,\s*"[^"]*"\s*,\s*\{([^}]*)\}/)) cur.paths = [...m[1].matchAll(/"([^"]+)"/g)].map(x => x[1]);
+  }
+  if(!parsed.length) return fail("No events found. The Lua file may not match this tool's format.");
+  const files = new Map(items.map(x => [x.path.toLowerCase(), x]));
+  for(let i = E.length - 1; i >= 0; i--){ if(E[i].custom) E.splice(i, 1); else { E[i].files = []; E[i].delay = ""; } }
+  let n = 0, conv = 0, skipped = [], missing = [];
+  for(const p of parsed){
+    let e = E.find(x => x.g === p.g && x.k === p.k);
+    if(!e){
+      if(!["murder", "spot", "callouts"].includes(p.g)){ skipped.push(p.k); continue; }
+      e = {g: p.g, k: p.k, custom: true, files: [], delay: ""};
+      if(p.g === "callouts"){ e.name = p.name || p.k; e.order = ""; }
+      E.push(e);
+    }
+    if(p.delay) e.delay = p.delay;
+    if(p.g === "callouts"){ e.name = p.name || e.name || e.k; e.order = p.order || ""; }
+    for(const path of p.paths){
+      const hit = files.get((root + "sound/" + path).toLowerCase());
+      if(!hit){ missing.push(path); continue; }
+      const blob = await hit.get();
+      const r = await prepare(new File([blob], path.split("/").pop()));
+      e.files.push(r); n++; if(r.note) conv++;
+    }
+  }
+  $("#model").value = mm[1];
+  $("#addon").value = safe((root.replace(/\/$/, "").split("/")[0]) || fallbackName || "my_tfa_vox_pack");
+  show();
+  os.style.color = missing.length || skipped.length ? "var(--accent)" : "var(--good)";
+  os.textContent = `Loaded ${n} sound(s) across ${parsed.length - skipped.length} event(s).` +
+    (conv ? ` Converted ${conv} to 44100 Hz WAV.` : "") +
+    (missing.length ? ` Missing sound files: ${missing.join(", ")}.` : "") +
+    (skipped.length ? ` Skipped unknown events: ${skipped.join(", ")}.` : "");
+}
+const confirmReplace = () => !E.some(e => e.files.length) || confirm("Replace your current work with the opened pack?");
+$("#openZip").onclick = () => $("#zipPicker").click();
+$("#openDir").onclick = () => $("#dirPicker").click();
+$("#zipPicker").onchange = async ev => {
+  const f = ev.target.files[0]; ev.target.value = "";
+  if(!f || !confirmReplace()) return;
+  if(typeof JSZip === "undefined") return void ($("#openStatus").textContent = "Zip library failed to load. Check your connection.");
+  try {
+    const z = await JSZip.loadAsync(f);
+    await loadPack(Object.values(z.files).filter(x => !x.dir).map(x => ({path: x.name, get: () => x.async("blob")})), f.name.replace(/\.zip$/i, ""));
+  } catch(err){ $("#openStatus").style.color = "var(--bad)"; $("#openStatus").textContent = "Could not read that zip: " + err.message; }
+};
+$("#dirPicker").onchange = async ev => {
+  const list = [...ev.target.files]; ev.target.value = "";
+  if(!list.length || !confirmReplace()) return;
+  await loadPack(list.map(f => ({path: f.webkitRelativePath, get: async () => f})), "");
+};
+show();
+</script>
+</body>
+</html>
