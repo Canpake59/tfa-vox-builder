@@ -68,4 +68,3 @@ Bug reports and suggestions are welcome through the **Issues** tab. Please inclu
 ## Credits
 
 - Made for the [**TFA-VOX**](https://steamcommunity.com/sharedfiles/filedetails/?id=2840033698) addon for Garry's Mod.
-- Zip creation uses [**JSZip**](https://stuk.github.io/jszip/).
