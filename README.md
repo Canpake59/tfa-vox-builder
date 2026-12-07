@@ -2,7 +2,7 @@
 
 A browser-based tool for creating custom voice packs for the [**TFA-VOX**](https://steamcommunity.com/sharedfiles/filedetails/?id=2840033698) addon for Garry's Mod. Paste your player model path, drop in your sounds, and download a ready-to-install addon folder. No Lua editing or manual file renaming required.
 
-**Use it here:** `https://canpake59.github.io/tfa-vox-builder/`
+[**Use it here:**](https://canpake59.github.io/tfa-vox-builder/)
 
 > This is an unofficial community tool. It is not affiliated with or endorsed by the authors of TFA-VOX.
 
